@@ -1,0 +1,11 @@
+{
+  "replace": false,
+  "values": [
+    "richstuff:mob_chamber_output",
+    "richstuff:multiblock_mob_chamber",
+    "richstuff:multiblock_mob_chamber_cage",
+    "richstuff:multiblock_mob_chamber_casing",
+    "richstuff:rich_mob_catcher",
+    "richstuff:rich_mob_chamber"
+  ]
+}

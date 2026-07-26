@@ -1,0 +1,58 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "formed": "false"
+      },
+      "apply": {
+        "model": "richstuff:block/multiblock_mob_chamber_cage_post"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "north": "true"
+      },
+      "apply": {
+        "model": "richstuff:block/multiblock_mob_chamber_cage_side"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "east": "true"
+      },
+      "apply": {
+        "model": "richstuff:block/multiblock_mob_chamber_cage_side",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "south": "true"
+      },
+      "apply": {
+        "model": "richstuff:block/multiblock_mob_chamber_cage_side_alt"
+      }
+    },
+    {
+      "when": {
+        "formed": "false",
+        "west": "true"
+      },
+      "apply": {
+        "model": "richstuff:block/multiblock_mob_chamber_cage_side_alt",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "formed": "true"
+      },
+      "apply": {
+        "model": "richstuff:block/multiblock_mob_chamber_formed"
+      }
+    }
+  ]
+}
