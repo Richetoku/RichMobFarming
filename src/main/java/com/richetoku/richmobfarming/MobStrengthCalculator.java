@@ -33,6 +33,19 @@ public final class MobStrengthCalculator {
         return requiredRpm(living);
     }
 
+    /**
+     * Health-aware cycle duration. Twenty-health mobs retain the configured base duration, while
+     * stronger mobs take progressively longer without making low-health mobs complete instantly.
+     */
+    public static int processingTicks(LivingEntity living) {
+        int base = Math.max(1, RichMobFarmingConfig.MOB_CHAMBER_TICKS.get());
+        double health = Math.max(1.0D, living.getMaxHealth());
+        double scale = 0.55D + 0.45D * Math.sqrt(health / 20.0D);
+        if (isBoss(living)) scale *= 1.50D;
+        scale = Math.max(0.50D, Math.min(8.0D, scale));
+        return Math.max(1, (int) Math.ceil(base * scale));
+    }
+
     public static int requiredRpm(LivingEntity living) {
         ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(living.getType());
         String path = id == null ? "" : id.getPath();

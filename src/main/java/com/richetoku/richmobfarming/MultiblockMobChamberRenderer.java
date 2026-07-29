@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
@@ -23,8 +24,8 @@ import java.util.WeakHashMap;
 
 /** Distributes all 27 animated captured mobs into distinct cells inside the formed 3x3x3 cage. */
 public final class MultiblockMobChamberRenderer implements BlockEntityRenderer<MultiblockMobChamberBlockEntity> {
-    private static final double CELL_FLOOR = 0.10D;
-    private static final double CELL_CEILING = 0.92D;
+    private static final double CELL_FLOOR = 0.14D;
+    private static final double CELL_CEILING = 0.84D;
     private final Map<MultiblockMobChamberBlockEntity, Map<Integer, CachedMob>> cache = new WeakHashMap<>();
 
     public MultiblockMobChamberRenderer(BlockEntityRendererProvider.Context context) {}
@@ -73,11 +74,13 @@ public final class MultiblockMobChamberRenderer implements BlockEntityRenderer<M
             float scale = RichMobCatcherRenderUtil.fitScale(entity, 0.56F, 0.62F, 0.48F);
             ResourceLocation mobId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
             if (mobId != null && mobId.getPath().contains("phantom")) scale *= 0.55F;
+            if (mobId != null && mobId.getPath().contains("ghast")) scale *= 0.46F;
 
             double renderedHeight = Math.max(0.01D, entity.getBbHeight() * scale);
             double cellBottom = cellY - 1.0D;
             double baseY = RichMobCatcherRenderUtil.isFlying(entity)
-                    ? cellBottom + Math.max(CELL_FLOOR, CELL_CEILING - renderedHeight)
+                    ? cellBottom + Math.max(CELL_FLOOR - (mobId != null && mobId.getPath().contains("ghast") ? 0.08D : 0.0D),
+                    CELL_CEILING - renderedHeight)
                     : cellBottom + CELL_FLOOR;
             double centerX = 0.5D + right.getStepX() * (cellX - 1) + back.getStepX() * cellZ;
             double centerZ = 0.5D + right.getStepZ() * (cellX - 1) + back.getStepZ() * cellZ;
@@ -87,6 +90,8 @@ public final class MultiblockMobChamberRenderer implements BlockEntityRenderer<M
             pose.mulPose(Axis.YP.rotationDegrees(controllerRotation + 180.0F));
             pose.scale(scale, scale, scale);
             boolean invisible = entity.isInvisible();
+            boolean noCulling = entity.noCulling;
+            entity.noCulling = true;
             entity.setInvisible(false);
             dispatcher.setRenderShadow(false);
             try {
@@ -94,46 +99,53 @@ public final class MultiblockMobChamberRenderer implements BlockEntityRenderer<M
             } finally {
                 dispatcher.setRenderShadow(true);
                 entity.setInvisible(invisible);
+                entity.noCulling = noCulling;
             }
             pose.popPose();
 
             if (chamber.slotDeathTicks(slot) > 0) {
                 double effectY = baseY + Math.max(0.11D, renderedHeight * 0.52D);
-                renderElectricalDeathEffect(pose, buffer, centerX, effectY, centerZ, time, slot, scale, overlay);
+                spawnFrameLightningEffect(chamber, centerX, effectY, centerZ, time, slot, cellX, cellY, cellZ);
             }
         }
     }
 
-    /** Full-bright plasma core and animated jagged arcs contained inside a mob's assigned cell. */
-    private static void renderElectricalDeathEffect(PoseStack pose, MultiBufferSource buffer,
-                                                    double x, double y, double z, float time, int seed,
-                                                    float mobScale, int overlay) {
-        int fullBright = 0x00F000F0;
-        float pulse = 0.055F + 0.018F * (0.5F + 0.5F * (float) Math.sin(time * 0.76F + seed));
-        renderMiniBlock(Blocks.SEA_LANTERN.defaultBlockState(), x - pulse / 2.0D, y - pulse / 2.0D,
-                z - pulse / 2.0D, pulse, pulse, pulse, pose, buffer, fullBright, overlay);
-
-        float radius = Math.max(0.16F, Math.min(0.38F, 0.18F + mobScale * 0.40F));
-        BlockState arc = Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
-        for (int spoke = 0; spoke < 6; spoke++) {
-            float phase = time * (7.5F + (spoke % 2) * 2.0F) + seed * 23.0F + spoke * 61.0F;
-            pose.pushPose();
-            pose.translate(x, y, z);
-            pose.mulPose(Axis.YP.rotationDegrees(phase));
-            pose.mulPose(Axis.ZP.rotationDegrees(-54.0F + (spoke % 3) * 54.0F));
-            for (int segment = 0; segment < 3; segment++) {
-                float length = radius / 3.0F;
-                pose.pushPose();
-                pose.translate(0.0D, segment * length, 0.0D);
-                pose.mulPose(Axis.XP.rotationDegrees(((spoke + segment) & 1) == 0 ? 16.0F : -20.0F));
-                pose.translate(-0.009D, 0.0D, -0.009D);
-                pose.scale(0.018F, length * 1.18F, 0.018F);
-                Minecraft.getInstance().getBlockRenderer().renderSingleBlock(arc, pose, buffer,
-                        fullBright, overlay);
-                pose.popPose();
+    /** Jagged visual lightning bolts travel from the dark-iron frame toward the captive mob. */
+    private static void spawnFrameLightningEffect(MultiblockMobChamberBlockEntity chamber,
+                                                   double x, double y, double z, float time, int seed,
+                                                   int cellX, int cellY, int cellZ) {
+        if (chamber.getLevel() == null || !chamber.getLevel().isClientSide()) return;
+        int tick = (int) time;
+        if (((tick + seed) & 1) != 0) return;
+        double targetX = chamber.getBlockPos().getX() + x;
+        double targetY = chamber.getBlockPos().getY() + y;
+        double targetZ = chamber.getBlockPos().getZ() + z;
+        double localBottom = cellY - 1.0D;
+        double[][] frameOrigins = {
+                {x - 0.46D, localBottom + 0.10D, z - 0.46D},
+                {x + 0.46D, localBottom + 0.90D, z + 0.46D},
+                {(cellX & 1) == 0 ? x + 0.46D : x - 0.46D,
+                        localBottom + 0.50D, (cellZ & 1) == 0 ? z + 0.46D : z - 0.46D}
+        };
+        for (int bolt = 0; bolt < frameOrigins.length; bolt++) {
+            double ox = chamber.getBlockPos().getX() + frameOrigins[bolt][0];
+            double oy = chamber.getBlockPos().getY() + frameOrigins[bolt][1];
+            double oz = chamber.getBlockPos().getZ() + frameOrigins[bolt][2];
+            for (int step = 0; step <= 12; step++) {
+                double t = step / 12.0D;
+                double fade = Math.sin(Math.PI * t);
+                double jitterX = Math.sin(seed * 1.71D + bolt * 2.13D + step * 3.77D + time * 0.41D) * 0.045D * fade;
+                double jitterY = Math.cos(seed * 0.93D + bolt * 1.31D + step * 2.91D + time * 0.37D) * 0.035D * fade;
+                double jitterZ = Math.sin(seed * 1.19D + bolt * 2.73D + step * 2.17D + time * 0.53D) * 0.045D * fade;
+                double px = ox + (targetX - ox) * t + jitterX;
+                double py = oy + (targetY - oy) * t + jitterY;
+                double pz = oz + (targetZ - oz) * t + jitterZ;
+                chamber.getLevel().addParticle(ParticleTypes.ELECTRIC_SPARK, px, py, pz, 0.0D, 0.0D, 0.0D);
+                if ((step & 3) == 0) chamber.getLevel().addParticle(ParticleTypes.END_ROD, px, py, pz,
+                        (targetX - ox) * 0.008D, (targetY - oy) * 0.008D, (targetZ - oz) * 0.008D);
             }
-            pose.popPose();
         }
+        chamber.getLevel().addParticle(ParticleTypes.FLASH, targetX, targetY, targetZ, 0.0D, 0.0D, 0.0D);
     }
 
     private static void renderMiniBlock(BlockState state, double x, double y, double z,
@@ -144,6 +156,14 @@ public final class MultiblockMobChamberRenderer implements BlockEntityRenderer<M
         pose.scale(sx, sy, sz);
         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state, pose, buffer, light, overlay);
         pose.popPose();
+    }
+
+
+    @Override public net.minecraft.world.phys.AABB getRenderBoundingBox(MultiblockMobChamberBlockEntity chamber) {
+        net.minecraft.core.BlockPos pos = chamber.getBlockPos();
+        return new net.minecraft.world.phys.AABB(
+                pos.getX() - 3.0D, pos.getY() - 3.0D, pos.getZ() - 3.0D,
+                pos.getX() + 4.0D, pos.getY() + 4.0D, pos.getZ() + 4.0D);
     }
 
     @Override public boolean shouldRenderOffScreen(MultiblockMobChamberBlockEntity blockEntity) { return true; }

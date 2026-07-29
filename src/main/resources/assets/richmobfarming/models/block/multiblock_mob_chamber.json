@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "top": "richmobfarming:block/multiblock_mob_chamber_casing",
+    "front": "richmobfarming:block/multiblock_mob_chamber",
+    "side": "richmobfarming:block/multiblock_mob_chamber_casing"
+  }
+}

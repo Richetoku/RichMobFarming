@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PCP",
+    "SGS"
+  ],
+  "key": {
+    "P": {
+      "tag": "c:plates/steel"
+    },
+    "C": {
+      "item": "richmobfarming:multiblock_mob_chamber_casing"
+    },
+    "S": {
+      "tag": "c:springs/enderium"
+    },
+    "G": {
+      "item": "richmobfarming:rich_mob_chamber"
+    }
+  },
+  "result": {
+    "id": "richmobfarming:multiblock_mob_chamber"
+  },
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "richstuff"
+    }
+  ]
+}

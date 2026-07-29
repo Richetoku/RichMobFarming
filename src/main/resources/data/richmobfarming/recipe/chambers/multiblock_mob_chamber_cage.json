@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BGB",
+    "G G"
+  ],
+  "key": {
+    "B": {
+      "tag": "c:bars/dark_iron"
+    },
+    "G": {
+      "tag": "c:glass_blocks/dark"
+    }
+  },
+  "result": {
+    "id": "richmobfarming:multiblock_mob_chamber_cage",
+    "count": 4
+  }
+}

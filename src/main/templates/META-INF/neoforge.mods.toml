@@ -24,7 +24,7 @@ side="BOTH"
 [[dependencies.${mod_id}]]
 modId="richcore"
 type="required"
-versionRange="[0.0.6,)"
+versionRange="[0.0.12,)"
 ordering="AFTER"
 side="BOTH"
 

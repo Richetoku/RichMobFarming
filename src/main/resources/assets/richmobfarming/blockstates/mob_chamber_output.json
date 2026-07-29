@@ -1,0 +1,36 @@
+{
+  "variants": {
+    "facing=north,formed=false": {
+      "model": "richmobfarming:block/mob_chamber_output",
+      "y": 0
+    },
+    "facing=north,formed=true": {
+      "model": "richmobfarming:block/mob_chamber_output_formed",
+      "y": 0
+    },
+    "facing=east,formed=false": {
+      "model": "richmobfarming:block/mob_chamber_output",
+      "y": 90
+    },
+    "facing=east,formed=true": {
+      "model": "richmobfarming:block/mob_chamber_output_formed",
+      "y": 90
+    },
+    "facing=south,formed=false": {
+      "model": "richmobfarming:block/mob_chamber_output",
+      "y": 180
+    },
+    "facing=south,formed=true": {
+      "model": "richmobfarming:block/mob_chamber_output_formed",
+      "y": 180
+    },
+    "facing=west,formed=false": {
+      "model": "richmobfarming:block/mob_chamber_output",
+      "y": 270
+    },
+    "facing=west,formed=true": {
+      "model": "richmobfarming:block/mob_chamber_output_formed",
+      "y": 270
+    }
+  }
+}

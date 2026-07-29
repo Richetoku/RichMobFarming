@@ -67,8 +67,8 @@ public final class RichMobCatcherItem extends Item {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
         String custom = RichMobCaptureData.customName(stack);
         return custom.isBlank()
-                ? Component.translatable("item.richstuff.rich_mob_catcher.filled", type.getDescription())
-                : Component.translatable("item.richstuff.rich_mob_catcher.filled_named", type.getDescription(), custom);
+                ? Component.translatable("item.richmobfarming.rich_mob_catcher.filled", type.getDescription())
+                : Component.translatable("item.richmobfarming.rich_mob_catcher.filled_named", type.getDescription(), custom);
     }
 
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip,
@@ -76,13 +76,15 @@ public final class RichMobCatcherItem extends Item {
         super.appendHoverText(stack, context, tooltip, flag);
         ResourceLocation id = entityTypeId(stack);
         if (id == null) {
-            tooltip.add(Component.translatable("tooltip.richstuff.rich_mob_catcher.empty"));
-            tooltip.add(Component.translatable("tooltip.richstuff.rich_mob_catcher.capture"));
-        } else {
-            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
-            tooltip.add(Component.translatable("tooltip.richstuff.rich_mob_catcher.filled", type.getDescription()));
-            String custom = RichMobCaptureData.customName(stack);
-            if (!custom.isBlank()) tooltip.add(Component.translatable("tooltip.richstuff.rich_mob_catcher.custom_name", custom));
+            tooltip.add(Component.translatable("tooltip.richmobfarming.rich_mob_catcher.empty"));
+            return;
         }
+        String custom = RichMobCaptureData.customName(stack);
+        if (!custom.isBlank()) {
+            tooltip.add(Component.literal(custom));
+            return;
+        }
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(id);
+        tooltip.add(type.getDescription());
     }
 }

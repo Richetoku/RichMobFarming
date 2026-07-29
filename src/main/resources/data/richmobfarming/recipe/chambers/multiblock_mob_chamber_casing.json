@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "MIM",
+    "IRI",
+    "MIM"
+  ],
+  "key": {
+    "M": {
+      "item": "richmobfarming:rich_mob_chamber"
+    },
+    "I": {
+      "item": "minecraft:polished_blackstone_bricks"
+    },
+    "R": {
+      "item": "minecraft:redstone_block"
+    }
+  },
+  "result": {
+    "id": "richmobfarming:multiblock_mob_chamber_casing",
+    "count": 4
+  }
+}

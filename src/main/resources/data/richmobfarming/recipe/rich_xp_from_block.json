@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "richmobfarming:rich_xp_block"
+    }
+  ],
+  "result": {
+    "id": "richmobfarming:rich_xp",
+    "count": 9
+  }
+}

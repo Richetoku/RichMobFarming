@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "richstuff:block/multiblock_mob_chamber_casing"
-  }
-}

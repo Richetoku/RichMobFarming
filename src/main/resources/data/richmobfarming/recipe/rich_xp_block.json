@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "XXX"
+  ],
+  "key": {
+    "X": {
+      "item": "richmobfarming:rich_xp"
+    }
+  },
+  "result": {
+    "id": "richmobfarming:rich_xp_block"
+  }
+}

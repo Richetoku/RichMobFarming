@@ -1,5 +1,7 @@
 package com.richetoku.richmobfarming;
 
+import com.richetoku.richcore.RichCore;
+
 import com.richetoku.richcore.RichMobCaptureData;
 import com.richetoku.richcore.api.RichFluxStorage;
 import com.richetoku.richcore.api.RichKineticApi;
@@ -58,6 +60,7 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
     private final NonNullList<ItemStack> items = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     private final int[] progress = new int[MOB_SLOTS];
     private final int[] costs = new int[MOB_SLOTS];
+    private final int[] targetTicks = new int[MOB_SLOTS];
     private final boolean[] processing = new boolean[MOB_SLOTS];
     private final int[] deathTicks = new int[MOB_SLOTS];
     private final List<List<ItemStack>> pendingDrops = new ArrayList<>(MOB_SLOTS);
@@ -71,7 +74,7 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
     private int availableRpm;
     private int totalRequiredRpm;
     private int currentStress;
-    private int currentFePerTick;
+    private int currentRfPerTick;
     private int activeSlots;
     private int pausedSlots;
     private int cycles;
@@ -86,7 +89,7 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
                 case 3 -> availableRpm;
                 case 4 -> totalRequiredRpm;
                 case 5 -> currentStress;
-                case 6 -> currentFePerTick;
+                case 6 -> currentRfPerTick;
                 case 7 -> activeSlots;
                 case 8 -> pausedSlots;
                 case 9 -> cycles;
@@ -103,6 +106,7 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
 
     public MultiblockMobChamberBlockEntity(BlockPos pos, BlockState state) {
         super(RichMobFarming.MULTIBLOCK_MOB_CHAMBER_ENTITY.get(), pos, state);
+        Arrays.fill(targetTicks, Math.max(1, RichMobFarmingConfig.MOB_CHAMBER_TICKS.get()));
         for (int slot = 0; slot < MOB_SLOTS; slot++) pendingDrops.add(null);
     }
 
@@ -112,6 +116,10 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
     public BlockPos outputPos() { return outputPos; }
     public int slotCost(int slot) { return slot >= 0 && slot < MOB_SLOTS ? costs[slot] : 0; }
     public int slotProgress(int slot) { return slot >= 0 && slot < MOB_SLOTS ? progress[slot] : 0; }
+    public int slotTargetTicks(int slot) {
+        if (slot < 0 || slot >= MOB_SLOTS) return Math.max(1, RichMobFarmingConfig.MOB_CHAMBER_TICKS.get());
+        return Math.max(1, targetTicks[slot]);
+    }
     public boolean slotProcessing(int slot) { return slot >= 0 && slot < MOB_SLOTS && processing[slot]; }
     public int slotDeathTicks(int slot) { return slot >= 0 && slot < MOB_SLOTS ? deathTicks[slot] : 0; }
     public RichPowerMode powerMode() { return powerMode; }
@@ -154,16 +162,25 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
         return true;
     }
 
-    /** Returns true only for outer-shell positions belonging to this oriented 3x3x3 structure. */
+    /** Returns true only for the 26 outer-shell positions of this oriented hollow 3x3x3 structure. */
     public boolean containsStructurePosition(BlockPos candidate) {
         Direction facing = getBlockState().getValue(MultiblockMobChamberControllerBlock.FACING);
         Direction right = facing.getClockWise();
         Direction back = facing.getOpposite();
         for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 3; z++) {
-            BlockPos part = worldPosition.relative(right, x - 1).relative(Direction.UP, y - 1).relative(back, z);
+            if (isInterior(x, y, z)) continue;
+            BlockPos part = structurePos(right, back, x, y, z);
             if (part.equals(candidate)) return true;
         }
         return false;
+    }
+
+    private static boolean isInterior(int x, int y, int z) {
+        return x == 1 && y == 1 && z == 1;
+    }
+
+    private BlockPos structurePos(Direction right, Direction back, int x, int y, int z) {
+        return worldPosition.relative(right, x - 1).relative(Direction.UP, y - 1).relative(back, z);
     }
 
     @Nullable
@@ -209,10 +226,14 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
         int code = 0;
         validationPos = null;
         for (int x = 0; x < 3 && code == 0; x++) for (int y = 0; y < 3 && code == 0; y++) for (int z = 0; z < 3; z++) {
-            BlockPos check = worldPosition.relative(right, x - 1).relative(Direction.UP, y - 1).relative(back, z);
+            BlockPos check = structurePos(right, back, x, y, z);
             boolean controller = x == 1 && y == 1 && z == 0;
             if (controller) {
                 if (!check.equals(worldPosition) || !(level.getBlockState(check).getBlock() instanceof MultiblockMobChamberControllerBlock)) { code = 3; validationPos = check.immutable(); }
+                continue;
+            }
+            if (isInterior(x, y, z)) {
+                if (!level.getBlockState(check).isAir()) { code = 2; validationPos = check.immutable(); }
                 continue;
             }
             Block block = level.getBlockState(check).getBlock();
@@ -221,7 +242,7 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
                 outputs++;
                 foundOutput = check.immutable();
             } else if (block != RichMobFarming.MULTIBLOCK_MOB_CHAMBER_CASING.get()
-                    && block != RichMobFarming.MULTIBLOCK_MOB_CHAMBER_CAGE.get()) {
+                    && block != RichCore.DARK_IRON_BARS.get()) {
                 code = 4;
                 validationPos = check.immutable();
             }
@@ -246,20 +267,39 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
     private void updateFormedShell(Direction right, Direction back, boolean nextFormed) {
         if (level == null) return;
         for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) for (int z = 0; z < 3; z++) {
-            BlockPos part = worldPosition.relative(right, x - 1).relative(Direction.UP, y - 1).relative(back, z);
+            if (isInterior(x, y, z)) continue;
+            BlockPos part = structurePos(right, back, x, y, z);
             BlockState partState = level.getBlockState(part);
             BlockState updated = partState;
             if (partState.hasProperty(MultiblockMobChamberControllerBlock.FORMED)) {
                 updated = partState.setValue(MultiblockMobChamberControllerBlock.FORMED, nextFormed);
             } else if (partState.hasProperty(MobChamberCasingBlock.FORMED)) {
                 updated = partState.setValue(MobChamberCasingBlock.FORMED, nextFormed);
-            } else if (partState.hasProperty(MobChamberCageBlock.FORMED)) {
-                updated = partState.setValue(MobChamberCageBlock.FORMED, nextFormed);
+
             } else if (partState.hasProperty(MobChamberOutputBlock.FORMED)) {
                 updated = partState.setValue(MobChamberOutputBlock.FORMED, nextFormed);
             }
             if (updated != partState) level.setBlock(part, updated, Block.UPDATE_CLIENTS);
         }
+    }
+
+
+    /**
+     * Samples Create kinetic input only from the underside of the multiblock's bottom platform.
+     * RF remains available from any face through the registered energy capability.
+     */
+    private float strongestShellRpm() {
+        if (level == null || !formed) return 0.0F;
+        Direction facing = getBlockState().getValue(MultiblockMobChamberControllerBlock.FACING);
+        Direction right = facing.getClockWise();
+        Direction back = facing.getOpposite();
+        float strongest = 0.0F;
+        for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) {
+            BlockPos part = structurePos(right, back, x, 0, z);
+            float rpm = RichKineticApi.adjacentRpm(level, part, Direction.DOWN);
+            if (Math.abs(rpm) > Math.abs(strongest)) strongest = rpm;
+        }
+        return strongest;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, MultiblockMobChamberBlockEntity chamber) {
@@ -272,7 +312,7 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
         chamber.activeSlots = 0;
         chamber.pausedSlots = 0;
         chamber.currentStress = 0;
-        chamber.currentFePerTick = 0;
+        chamber.currentRfPerTick = 0;
         chamber.totalRequiredRpm = 0;
         chamber.availableRpm = 0;
         chamber.powerSource = RichPowerSource.NONE;
@@ -282,15 +322,16 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
         }
 
         boolean[] runnable = new boolean[MOB_SLOTS];
-        int[] laneFe = new int[MOB_SLOTS];
+        int[] laneRf = new int[MOB_SLOTS];
         Set<net.minecraft.resources.ResourceLocation> seen = new HashSet<>();
-        int aggregateFe = 0;
-        int targetTicks = RichMobFarmingConfig.MOB_CHAMBER_TICKS.get();
+        int aggregateRf = 0;
+        int configuredTicks = Math.max(1, RichMobFarmingConfig.MOB_CHAMBER_TICKS.get());
 
         // Pass one validates every lane and calculates the aggregate load. No slot is granted
         // priority simply because it appears earlier in the inventory.
         for (int slot = 0; slot < MOB_SLOTS; slot++) {
             chamber.costs[slot] = 0;
+            chamber.targetTicks[slot] = configuredTicks;
             ItemStack catcher = chamber.items.get(slot);
             if (!RichMobCaptureData.isFilled(catcher)) {
                 chamber.progress[slot] = 0;
@@ -311,26 +352,28 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
                 chamber.pausedSlots++;
                 continue;
             }
+            int laneTargetTicks = MobStrengthCalculator.processingTicks(living);
+            chamber.targetTicks[slot] = laneTargetTicks;
             net.minecraft.resources.ResourceLocation typeId = RichMobCaptureData.entityTypeId(catcher);
             if (!RichMobFarmingConfig.ALLOW_IDENTICAL_MULTIBLOCK_MOBS.get() && typeId != null && !seen.add(typeId)) {
                 chamber.pausedSlots++;
                 continue;
             }
             // A completed lane does not kill its mob, restart, or consume power until every drop fits.
-            if (chamber.progress[slot] >= targetTicks) {
+            if (chamber.progress[slot] >= laneTargetTicks) {
                 List<ItemStack> drops = chamber.pendingDrops.get(slot);
                 if (drops == null) {
-                    drops = generateDrops(server, living, pos);
+                    drops = chamber.generateDrops(server, living, pos);
                     chamber.pendingDrops.set(slot, drops);
                 }
                 if (!chamber.canFitAll(drops)) {
-                    chamber.progress[slot] = targetTicks;
+                    chamber.progress[slot] = laneTargetTicks;
                     chamber.pausedSlots++;
                     continue;
                 }
                 chamber.pendingDrops.set(slot, null);
                 chamber.insertAll(drops);
-                chamber.progress[slot] = targetTicks;
+                chamber.progress[slot] = laneTargetTicks;
                 chamber.deathTicks[slot] = 20;
                 chamber.processing[slot] = true;
                 chamber.activeSlots++;
@@ -338,18 +381,18 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
                 continue;
             }
             int cost = MobStrengthCalculator.requiredRpm(living);
-            int fe = Math.max(1, (cost * RichMobFarmingConfig.FE_PER_RPM.get() + 19) / 20);
+            int rf = Math.max(1, (cost * RichMobFarmingConfig.RF_PER_KINETIC_UNIT.get() + 19) / 20);
             chamber.costs[slot] = cost;
             chamber.totalRequiredRpm += cost;
-            aggregateFe += fe;
-            laneFe[slot] = fe;
+            aggregateRf += rf;
+            laneRf[slot] = rf;
             runnable[slot] = true;
         }
 
-        float create = Math.abs(RichKineticApi.adjacentRpm(level, pos, Direction.DOWN));
+        float create = Math.abs(chamber.strongestShellRpm());
         int createBudget = Math.round(create);
         boolean createEnough = chamber.totalRequiredRpm > 0 && createBudget >= chamber.totalRequiredRpm;
-        boolean fluxEnough = chamber.totalRequiredRpm > 0 && chamber.flux.getEnergyStored() >= aggregateFe;
+        boolean fluxEnough = chamber.totalRequiredRpm > 0 && chamber.flux.getEnergyStored() >= aggregateRf;
         if (chamber.powerMode == RichPowerMode.CREATE_ONLY) {
             if (createEnough) chamber.powerSource = RichPowerSource.CREATE;
         } else if (chamber.powerMode == RichPowerMode.FLUX_ONLY) {
@@ -363,8 +406,8 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
                 : chamber.powerSource == RichPowerSource.FLUX ? chamber.totalRequiredRpm : 0;
 
         boolean allLanesPowered = chamber.powerSource != RichPowerSource.NONE;
-        if (allLanesPowered && chamber.powerSource == RichPowerSource.FLUX && aggregateFe > 0)
-            chamber.flux.extractEnergy(aggregateFe, false);
+        if (allLanesPowered && chamber.powerSource == RichPowerSource.FLUX && aggregateRf > 0)
+            chamber.flux.extractEnergy(aggregateRf, false);
         int speed = Math.max(1, Math.min(16, chamber.availableRpm / Math.max(1, chamber.totalRequiredRpm)));
 
         // Pass two advances all runnable lanes together. If the connected power supply cannot carry
@@ -378,17 +421,17 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
             chamber.processing[slot] = true;
             chamber.activeSlots++;
             chamber.currentStress += chamber.costs[slot];
-            if (chamber.powerSource == RichPowerSource.FLUX) chamber.currentFePerTick += laneFe[slot];
+            if (chamber.powerSource == RichPowerSource.FLUX) chamber.currentRfPerTick += laneRf[slot];
             // Reaching the target marks the lane complete. Output capacity is checked on the
             // next tick before any further power is charged, preserving the visible living mob.
-            chamber.progress[slot] = Math.min(targetTicks, chamber.progress[slot] + speed);
+            chamber.progress[slot] = Math.min(chamber.slotTargetTicks(slot), chamber.progress[slot] + speed);
         }
         chamber.setRunningState(chamber.activeSlots > 0);
         chamber.setChanged();
         if ((level.getGameTime() & 3L) == 0L) chamber.sendClientUpdate();
     }
 
-    private static List<ItemStack> generateDrops(ServerLevel level, LivingEntity living, BlockPos pos) {
+    private List<ItemStack> generateDrops(ServerLevel level, LivingEntity living, BlockPos pos) {
         living.setPos(Vec3.atCenterOf(pos));
         LootParams params = new LootParams.Builder(level)
                 .withParameter(LootContextParams.THIS_ENTITY, living)
@@ -396,10 +439,35 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
                 .withParameter(LootContextParams.DAMAGE_SOURCE, level.damageSources().generic())
                 .create(LootContextParamSets.ENTITY);
         LootTable table = level.getServer().reloadableRegistries().getLootTable(living.getLootTable());
-        List<ItemStack> drops = new ArrayList<>(table.getRandomItems(params));
+        List<ItemStack> rolled = new ArrayList<>(table.getRandomItems(params));
         int xp = Math.max(1, Math.min(64, Math.round(living.getMaxHealth() / 5.0F)));
-        drops.add(new ItemStack(RichMobFarming.RICH_XP.get(), xp));
-        return drops;
+        rolled.add(new ItemStack(RichMobFarming.RICH_XP.get(), xp));
+
+        // Preserve the exact item types, components, and chances from one normal loot-table roll,
+        // then batch every result that actually rolled. Each result becomes at least one legal
+        // item stack, or the largest accepted adjacent-output slot when that is larger. Large
+        // batches are split into codec-safe internal stacks so world saving never sees an
+        // illegal overstacked ItemStack.
+        List<ItemStack> batched = new ArrayList<>();
+        List<ItemStack> unique = new ArrayList<>();
+        for (ItemStack drop : rolled) {
+            if (drop.isEmpty()) continue;
+            ItemStack existing = unique.stream().filter(s -> ItemStack.isSameItemSameComponents(s, drop)).findFirst().orElse(null);
+            if (existing == null) unique.add(drop.copy());
+            else existing.grow(drop.getCount());
+        }
+        for (ItemStack drop : unique) {
+            // Drops are always staged in the chamber's own output inventory first. Attached
+            // inventories never change the amount generated or whether processing may finish.
+            int total = drop.getCount();
+            int legal = Math.max(1, drop.getMaxStackSize());
+            while (total > 0) {
+                int count = Math.min(legal, total);
+                batched.add(drop.copyWithCount(count));
+                total -= count;
+            }
+        }
+        return batched;
     }
 
     private void setRunningState(boolean running) {
@@ -440,6 +508,35 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
 
     public ItemStack outputStack(int slot) {
         return slot < 0 || slot >= OUTPUT_SLOTS ? ItemStack.EMPTY : items.get(OUTPUT_START + slot);
+    }
+    public int matchingOutputCount(ItemStack template) {
+        if (template.isEmpty()) return 0;
+        int total = 0;
+        for (int slot = 0; slot < OUTPUT_SLOTS; slot++) {
+            ItemStack stack = outputStack(slot);
+            if (ItemStack.isSameItemSameComponents(stack, template)) total += stack.getCount();
+        }
+        return total;
+    }
+    public ItemStack extractMatchingOutput(ItemStack template, int amount, boolean simulate) {
+        if (template.isEmpty() || amount <= 0) return ItemStack.EMPTY;
+        int available = matchingOutputCount(template);
+        int take = Math.min(amount, available);
+        if (take <= 0) return ItemStack.EMPTY;
+        ItemStack result = template.copyWithCount(take);
+        if (!simulate) {
+            int remaining = take;
+            for (int slot = 0; slot < OUTPUT_SLOTS && remaining > 0; slot++) {
+                ItemStack stack = items.get(OUTPUT_START + slot);
+                if (!ItemStack.isSameItemSameComponents(stack, template)) continue;
+                int moved = Math.min(remaining, stack.getCount());
+                stack.shrink(moved);
+                remaining -= moved;
+                if (stack.isEmpty()) items.set(OUTPUT_START + slot, ItemStack.EMPTY);
+            }
+            sync();
+        }
+        return result;
     }
     public ItemStack extractOutput(int slot, int amount) { return extractOutput(slot, amount, false); }
     public ItemStack extractOutput(int slot, int amount, boolean simulate) {
@@ -502,6 +599,7 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
     @Override public void clearContent() {
         for (int i = 0; i < items.size(); i++) items.set(i, ItemStack.EMPTY);
         Arrays.fill(progress, 0);
+        Arrays.fill(targetTicks, Math.max(1, RichMobFarmingConfig.MOB_CHAMBER_TICKS.get()));
         Arrays.fill(deathTicks, 0);
         for (int slot = 0; slot < MOB_SLOTS; slot++) pendingDrops.set(slot, null);
         sync();
@@ -530,6 +628,7 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
         ContainerHelper.saveAllItems(tag, items, registries);
         tag.putIntArray("Progress", progress);
         tag.putIntArray("Costs", costs);
+        tag.putIntArray("TargetTicks", targetTicks);
         tag.putIntArray("DeathTicks", deathTicks);
         int[] processingData = new int[MOB_SLOTS];
         for (int i = 0; i < MOB_SLOTS; i++) processingData[i] = processing[i] ? 1 : 0;
@@ -556,7 +655,7 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
         tag.putInt("AvailableRpm", availableRpm);
         tag.putInt("TotalRequiredRpm", totalRequiredRpm);
         tag.putInt("CurrentStress", currentStress);
-        tag.putInt("CurrentFePerTick", currentFePerTick);
+        tag.putInt("CurrentFePerTick", currentRfPerTick);
         tag.putInt("ActiveSlots", activeSlots);
         tag.putInt("PausedSlots", pausedSlots);
         tag.putInt("PowerSource", powerSource.ordinal());
@@ -569,6 +668,8 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
         System.arraycopy(savedProgress, 0, progress, 0, Math.min(progress.length, savedProgress.length));
         int[] savedCosts = tag.getIntArray("Costs");
         System.arraycopy(savedCosts, 0, costs, 0, Math.min(costs.length, savedCosts.length));
+        int[] savedTargets = tag.getIntArray("TargetTicks");
+        System.arraycopy(savedTargets, 0, targetTicks, 0, Math.min(targetTicks.length, savedTargets.length));
         int[] savedDeath = tag.getIntArray("DeathTicks");
         System.arraycopy(savedDeath, 0, deathTicks, 0, Math.min(deathTicks.length, savedDeath.length));
         int[] savedProcessing = tag.getIntArray("Processing");
@@ -595,7 +696,7 @@ public final class MultiblockMobChamberBlockEntity extends BlockEntity implement
         availableRpm = tag.getInt("AvailableRpm");
         totalRequiredRpm = tag.getInt("TotalRequiredRpm");
         currentStress = tag.getInt("CurrentStress");
-        currentFePerTick = tag.getInt("CurrentFePerTick");
+        currentRfPerTick = tag.getInt("CurrentFePerTick");
         activeSlots = tag.getInt("ActiveSlots");
         pausedSlots = tag.getInt("PausedSlots");
         powerSource = RichPowerSource.byOrdinal(tag.getInt("PowerSource"));

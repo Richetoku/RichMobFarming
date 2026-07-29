@@ -1,7 +1,0 @@
-{
-  "parent": "minecraft:block/iron_bars_side",
-  "textures": {
-    "bars": "richstuff:block/multiblock_mob_chamber_cage",
-    "particle": "richstuff:block/multiblock_mob_chamber_cage"
-  }
-}

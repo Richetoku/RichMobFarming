@@ -6,7 +6,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class RichMobFarmingConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.IntValue MOB_CHAMBER_MIN_RPM, MOB_CHAMBER_MAX_RPM, MOB_CHAMBER_TICKS;
-    public static final ModConfigSpec.IntValue FE_PER_RPM, MAX_SIMULTANEOUS_MOBS;
+    public static final ModConfigSpec.IntValue RF_PER_KINETIC_UNIT, MAX_SIMULTANEOUS_MOBS;
     public static final ModConfigSpec.DoubleValue HEALTH_MULTIPLIER, ARMOR_MULTIPLIER, ATTACK_MULTIPLIER,
             SIZE_MULTIPLIER, HOSTILE_MULTIPLIER, BOSS_MULTIPLIER, FLYING_MULTIPLIER, RANGED_MULTIPLIER,
             SPECIAL_ABILITY_MULTIPLIER, DROP_VALUE_MULTIPLIER;
@@ -20,7 +20,7 @@ public final class RichMobFarmingConfig {
         MOB_CHAMBER_MIN_RPM = b.defineInRange("minimumMobRpmCost", 16, 1, 16384);
         MOB_CHAMBER_MAX_RPM = b.defineInRange("maximumMobRpmCost", 4096, 1, 65536);
         MOB_CHAMBER_TICKS = b.defineInRange("cycleTicks", 600, 1, 72000);
-        FE_PER_RPM = b.comment("FE consumed per 1 RPM-equivalent per second.").defineInRange("fePerRpm", 4, 1, 4096);
+        RF_PER_KINETIC_UNIT = b.comment("RF consumed per kinetic-power unit per second.").defineInRange("rfPerKineticUnit", 4, 1, 4096);
         MAX_SIMULTANEOUS_MOBS = b.defineInRange("maximumSimultaneouslyProcessedMobs", 27, 1, 27);
         HEALTH_MULTIPLIER = b.defineInRange("healthMultiplier", 1.0D, 0.0D, 100.0D);
         ARMOR_MULTIPLIER = b.defineInRange("armorMultiplier", 3.0D, 0.0D, 100.0D);

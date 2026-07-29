@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "formed=false": {
+      "model": "richmobfarming:block/multiblock_mob_chamber_casing"
+    },
+    "formed=true": {
+      "model": "richmobfarming:block/multiblock_mob_chamber_formed"
+    }
+  }
+}

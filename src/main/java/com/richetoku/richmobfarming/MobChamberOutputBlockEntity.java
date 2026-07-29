@@ -57,12 +57,17 @@ public final class MobChamberOutputBlockEntity extends BlockEntity {
         for (int slot = 0; slot < MultiblockMobChamberBlockEntity.OUTPUT_SLOTS; slot++) {
             ItemStack available = chamber.outputStack(slot);
             if (available.isEmpty()) continue;
-            ItemStack single = available.copyWithCount(1);
-            ItemStack remainder = single;
+
+            // The controller inventory is authoritative. Push one legal internal stack at a time
+            // through the output block; custom handlers such as Rich Tier Barrels may merge it into
+            // extended logical stacks without influencing chamber processing or drop generation.
+            ItemStack moving = available.copyWithCount(Math.min(available.getCount(), available.getMaxStackSize()));
+            ItemStack remainder = moving;
             for (int targetSlot = 0; targetSlot < target.getSlots() && !remainder.isEmpty(); targetSlot++) {
                 remainder = target.insertItem(targetSlot, remainder, false);
             }
-            if (remainder.isEmpty()) chamber.extractOutput(slot, 1);
+            int inserted = moving.getCount() - remainder.getCount();
+            if (inserted > 0) chamber.extractOutput(slot, inserted, false);
             break;
         }
     }

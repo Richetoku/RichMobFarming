@@ -1,11 +1,37 @@
 {
   "replace": false,
   "values": [
-    "richstuff:mob_chamber_output",
-    "richstuff:multiblock_mob_chamber",
-    "richstuff:multiblock_mob_chamber_cage",
-    "richstuff:multiblock_mob_chamber_casing",
-    "richstuff:rich_mob_catcher",
-    "richstuff:rich_mob_chamber"
+    {
+      "id": "richmobfarming:mob_chamber_output",
+      "required": false
+    },
+    {
+      "id": "richmobfarming:multiblock_mob_chamber",
+      "required": false
+    },
+    {
+      "id": "richmobfarming:multiblock_mob_chamber_cage",
+      "required": false
+    },
+    {
+      "id": "richmobfarming:multiblock_mob_chamber_casing",
+      "required": false
+    },
+    {
+      "id": "richmobfarming:rich_mob_catcher",
+      "required": false
+    },
+    {
+      "id": "richmobfarming:rich_mob_chamber",
+      "required": false
+    },
+    {
+      "id": "richmobfarming:rich_xp",
+      "required": false
+    },
+    {
+      "id": "richmobfarming:rich_xp_block",
+      "required": false
+    }
   ]
 }

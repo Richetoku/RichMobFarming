@@ -49,7 +49,7 @@ public final class MultiblockMobChamberScreen extends AbstractContainerScreen<Mu
     private void slot(GuiGraphics g,int x,int y,boolean selected){g.fill(leftPos+x-1,topPos+y-1,leftPos+x+17,topPos+y+17,selected?0xFF76C893:0xFF454B55);g.fill(leftPos+x,topPos+y,leftPos+x+16,topPos+y+16,0xFF252A30);}
     private void renderLaneState(GuiGraphics g,int lane,int x,int y){
         ItemStack catcher=menu.chamber().getItem(lane); if(!RichMobCaptureData.isFilled(catcher))return;
-        int progress=Math.min(14,menu.chamber().slotProgress(lane)*14/menu.cycleTicks());
+        int progress=Math.min(14,menu.chamber().slotProgress(lane)*14/menu.chamber().slotTargetTicks(lane));
         int color=menu.chamber().slotProcessing(lane)?0xFF78DC88:0xFFFF8C75;
         g.fill(leftPos+x+1,topPos+y+14,leftPos+x+15,topPos+y+16,0xFF111418);
         if(progress>0)g.fill(leftPos+x+1,topPos+y+14,leftPos+x+1+progress,topPos+y+16,color);
@@ -58,9 +58,8 @@ public final class MultiblockMobChamberScreen extends AbstractContainerScreen<Mu
         g.drawString(font,title,10,10,0xFFF0F0F0,false);
         Component validation=Component.translatable(validationKey(menu.validationCode()));
         g.drawString(font,Component.translatable("gui.richmobfarming.multiblock.validation",validation),10,37,menu.formed()?0xFF74D680:0xFFFF7373,false);
-        g.drawString(font,Component.translatable("gui.richmobfarming.multiblock.power",menu.powerSource().displayName(),menu.availableRpm(),menu.requiredRpm()),10,49,0xFFCCD2DA,false);
-        Component load = Component.translatable("gui.richmobfarming.multiblock.stress_label").append(": ").append(String.valueOf(menu.stress()))
-                .append(" · ").append(Component.translatable("gui.richmobfarming.multiblock.flux_rate_label")).append(": ").append(String.valueOf(menu.fePerTick())).append(" FE/t")
+        g.drawString(font,Component.translatable("gui.richmobfarming.multiblock.power",menu.powerSource().displayName()),10,49,0xFFCCD2DA,false);
+        Component load = Component.translatable("gui.richmobfarming.multiblock.power_summary", menu.powerSource().displayName())
                 .append(" · ").append(Component.translatable("gui.richmobfarming.multiblock.active_label")).append(": ").append(String.valueOf(menu.activeSlots()))
                 .append(" · ").append(Component.translatable("gui.richmobfarming.multiblock.waiting_label")).append(": ").append(String.valueOf(menu.pausedSlots()));
         g.drawString(font,font.plainSubstrByWidth(load.getString(),334),10,59,0xFF9FA9B5,false);
@@ -75,14 +74,14 @@ public final class MultiblockMobChamberScreen extends AbstractContainerScreen<Mu
         if(!RichMobCaptureData.isFilled(catcher)){g.drawString(font,Component.translatable("gui.richmobfarming.multiblock.empty_slot"),x,98,0xFF8E98A5,false);return;}
         Component name=RichMobCaptureData.displayName(catcher);
         g.drawString(font,font.plainSubstrByWidth(name.getString(),142),x,98,0xFFFFFFFF,false);
-        g.drawString(font,Component.translatable("gui.richmobfarming.multiblock.requirement",menu.chamber().slotCost(selectedSlot)),x,114,0xFFFFC66D,false);
-        int pct=Math.min(100,menu.chamber().slotProgress(selectedSlot)*100/menu.cycleTicks());
+        g.drawString(font,Component.translatable("gui.richmobfarming.multiblock.requirement_generic"),x,114,0xFFFFC66D,false);
+        int pct=Math.min(100,menu.chamber().slotProgress(selectedSlot)*100/menu.chamber().slotTargetTicks(selectedSlot));
         g.drawString(font,Component.translatable("gui.richmobfarming.multiblock.progress",pct),x,128,0xFFB9C2CD,false);
         Component state=Component.translatable(menu.chamber().slotProcessing(selectedSlot)?"gui.richmobfarming.multiblock.processing":"gui.richmobfarming.multiblock.paused");
         g.drawString(font,state,x,142,menu.chamber().slotProcessing(selectedSlot)?0xFF78DC88:0xFFFF8C75,false);
         g.renderItem(catcher,x,160);
         g.drawString(font,Component.translatable("gui.richmobfarming.multiblock.cycles",menu.cycles()),x+22,164,0xFF9FA9B5,false);
-        g.drawString(font,Component.translatable("gui.richmobfarming.multiblock.flux",menu.flux(),menu.fluxCapacity()),x,190,0xFF9FA9B5,false);
+        g.drawString(font,Component.translatable("gui.richmobfarming.multiblock.rf_buffer"),x,190,0xFF9FA9B5,false);
     }
     @Override public boolean mouseClicked(double mouseX,double mouseY,int button){
         if(button==1 && mouseX>=leftPos+14&&mouseX<leftPos+176&&mouseY>=topPos+92&&mouseY<topPos+146){
@@ -94,5 +93,5 @@ public final class MultiblockMobChamberScreen extends AbstractContainerScreen<Mu
         return super.mouseClicked(mouseX,mouseY,button);
     }
     private static String validationKey(int code){return switch(code){case 0->"gui.richmobfarming.multiblock.valid";case 5->"gui.richmobfarming.multiblock.output_missing";case 6->"gui.richmobfarming.multiblock.too_many_outputs";case 7->"gui.richmobfarming.multiblock.output_on_front";default->"gui.richmobfarming.multiblock.incomplete";};}
-    @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partialTick){renderBackground(g,mouseX,mouseY,partialTick);super.render(g,mouseX,mouseY,partialTick);if(mouseX>=leftPos+14&&mouseX<leftPos+342&&mouseY>=topPos+67&&mouseY<topPos+72)g.renderTooltip(font,Component.translatable("gui.richmobfarming.multiblock.power_tooltip",menu.availableRpm(),menu.requiredRpm(),menu.fePerTick()),mouseX,mouseY);renderTooltip(g,mouseX,mouseY);}
+    @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partialTick){renderBackground(g,mouseX,mouseY,partialTick);super.render(g,mouseX,mouseY,partialTick);if(mouseX>=leftPos+14&&mouseX<leftPos+342&&mouseY>=topPos+67&&mouseY<topPos+72)g.renderTooltip(font,Component.translatable("gui.richmobfarming.multiblock.power_tooltip"),mouseX,mouseY);renderTooltip(g,mouseX,mouseY);}
 }

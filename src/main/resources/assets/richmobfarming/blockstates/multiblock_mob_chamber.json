@@ -1,0 +1,68 @@
+{
+  "variants": {
+    "facing=north,formed=false,running=false": {
+      "model": "richmobfarming:block/multiblock_mob_chamber",
+      "y": 0
+    },
+    "facing=north,formed=false,running=true": {
+      "model": "richmobfarming:block/multiblock_mob_chamber",
+      "y": 0
+    },
+    "facing=north,formed=true,running=false": {
+      "model": "richmobfarming:block/multiblock_mob_chamber_controller_formed",
+      "y": 0
+    },
+    "facing=north,formed=true,running=true": {
+      "model": "richmobfarming:block/multiblock_mob_chamber_controller_formed_running",
+      "y": 0
+    },
+    "facing=east,formed=false,running=false": {
+      "model": "richmobfarming:block/multiblock_mob_chamber",
+      "y": 90
+    },
+    "facing=east,formed=false,running=true": {
+      "model": "richmobfarming:block/multiblock_mob_chamber",
+      "y": 90
+    },
+    "facing=east,formed=true,running=false": {
+      "model": "richmobfarming:block/multiblock_mob_chamber_controller_formed",
+      "y": 90
+    },
+    "facing=east,formed=true,running=true": {
+      "model": "richmobfarming:block/multiblock_mob_chamber_controller_formed_running",
+      "y": 90
+    },
+    "facing=south,formed=false,running=false": {
+      "model": "richmobfarming:block/multiblock_mob_chamber",
+      "y": 180
+    },
+    "facing=south,formed=false,running=true": {
+      "model": "richmobfarming:block/multiblock_mob_chamber",
+      "y": 180
+    },
+    "facing=south,formed=true,running=false": {
+      "model": "richmobfarming:block/multiblock_mob_chamber_controller_formed",
+      "y": 180
+    },
+    "facing=south,formed=true,running=true": {
+      "model": "richmobfarming:block/multiblock_mob_chamber_controller_formed_running",
+      "y": 180
+    },
+    "facing=west,formed=false,running=false": {
+      "model": "richmobfarming:block/multiblock_mob_chamber",
+      "y": 270
+    },
+    "facing=west,formed=false,running=true": {
+      "model": "richmobfarming:block/multiblock_mob_chamber",
+      "y": 270
+    },
+    "facing=west,formed=true,running=false": {
+      "model": "richmobfarming:block/multiblock_mob_chamber_controller_formed",
+      "y": 270
+    },
+    "facing=west,formed=true,running=true": {
+      "model": "richmobfarming:block/multiblock_mob_chamber_controller_formed_running",
+      "y": 270
+    }
+  }
+}

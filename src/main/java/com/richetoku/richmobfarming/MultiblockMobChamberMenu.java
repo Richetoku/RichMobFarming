@@ -55,7 +55,7 @@ public final class MultiblockMobChamberMenu extends AbstractContainerMenu {
     public int availableRpm() { return data.get(3); }
     public int requiredRpm() { return data.get(4); }
     public int stress() { return data.get(5); }
-    public int fePerTick() { return data.get(6); }
+    public int rfPerTick() { return data.get(6); }
     public int activeSlots() { return data.get(7); }
     public int pausedSlots() { return data.get(8); }
     public int cycles() { return data.get(9); }

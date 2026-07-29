@@ -1,9 +1,9 @@
 package com.richetoku.richmobfarming;
 
+import com.richetoku.richcore.RichCore;
 import com.richetoku.richcore.RichChamberBlock;
 import com.richetoku.richcore.RichChamberBlockEntity;
 import com.richetoku.richcore.RichChamberKind;
-import com.richetoku.richcore.RichIds;
 import com.richetoku.richcore.api.RichChamberSettingsApi;
 import com.richetoku.richcore.api.RichVisualizationApi;
 import com.richetoku.richcore.api.RichMobStrengthApi;
@@ -44,12 +44,12 @@ import org.slf4j.Logger;
 public final class RichMobFarming {
     public static final String MODID = "richmobfarming";
     public static final Logger LOGGER = LogUtils.getLogger();
-    public static final DeferredRegister.Blocks BLOCK_REGISTRY = DeferredRegister.createBlocks(RichIds.LEGACY_CONTENT);
-    public static final DeferredRegister.Items ITEM_REGISTRY = DeferredRegister.createItems(RichIds.LEGACY_CONTENT);
-    public static final DeferredRegister<EntityType<?>> ENTITY_REGISTRY = DeferredRegister.create(Registries.ENTITY_TYPE, RichIds.LEGACY_CONTENT);
+    public static final DeferredRegister.Blocks BLOCK_REGISTRY = DeferredRegister.createBlocks(MODID);
+    public static final DeferredRegister.Items ITEM_REGISTRY = DeferredRegister.createItems(MODID);
+    public static final DeferredRegister<EntityType<?>> ENTITY_REGISTRY = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_REGISTRY =
-            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, RichIds.LEGACY_CONTENT);
-    public static final DeferredRegister<MenuType<?>> MENU_REGISTRY = DeferredRegister.create(Registries.MENU, RichIds.LEGACY_CONTENT);
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    public static final DeferredRegister<MenuType<?>> MENU_REGISTRY = DeferredRegister.create(Registries.MENU, MODID);
     public static final DeferredRegister<CreativeModeTab> CREATIVE_TABS =
             DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
 
@@ -73,11 +73,6 @@ public final class RichMobFarming {
                     .mapColor(MapColor.COLOR_BLACK).strength(8.0F, 24.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion()));
     public static final DeferredItem<BlockItem> MULTIBLOCK_MOB_CHAMBER_CASING_ITEM = ITEM_REGISTRY.register(
             "multiblock_mob_chamber_casing", () -> new BlockItem(MULTIBLOCK_MOB_CHAMBER_CASING.get(), new Item.Properties()));
-    public static final DeferredBlock<MobChamberCageBlock> MULTIBLOCK_MOB_CHAMBER_CAGE = BLOCK_REGISTRY.register(
-            "multiblock_mob_chamber_cage", () -> new MobChamberCageBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.COLOR_BLACK).strength(6.0F, 18.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion()));
-    public static final DeferredItem<BlockItem> MULTIBLOCK_MOB_CHAMBER_CAGE_ITEM = ITEM_REGISTRY.register(
-            "multiblock_mob_chamber_cage", () -> new BlockItem(MULTIBLOCK_MOB_CHAMBER_CAGE.get(), new Item.Properties()));
     public static final DeferredBlock<MobChamberOutputBlock> MOB_CHAMBER_OUTPUT = BLOCK_REGISTRY.register(
             "mob_chamber_output", () -> new MobChamberOutputBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_BLACK).strength(8.0F, 24.0F).sound(SoundType.METAL).requiresCorrectToolForDrops().noOcclusion()));
@@ -106,7 +101,7 @@ public final class RichMobFarming {
             ENTITY_REGISTRY.register("rich_mob_catcher", () -> EntityType.Builder
                     .<RichMobCatcherProjectile>of(RichMobCatcherProjectile::new, MobCategory.MISC)
                     .sized(0.25F, 0.25F).clientTrackingRange(8).updateInterval(1)
-                    .build(ResourceLocation.fromNamespaceAndPath(RichIds.LEGACY_CONTENT, "rich_mob_catcher").toString()));
+                    .build(ResourceLocation.fromNamespaceAndPath(MODID, "rich_mob_catcher").toString()));
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB = CREATIVE_TABS.register(
             "richmobfarming", () -> CreativeModeTab.builder()
@@ -117,7 +112,6 @@ public final class RichMobFarming {
                         output.accept(RICH_MOB_CHAMBER_ITEM.get());
                         output.accept(MULTIBLOCK_MOB_CHAMBER_ITEM.get());
                         output.accept(MULTIBLOCK_MOB_CHAMBER_CASING_ITEM.get());
-                        output.accept(MULTIBLOCK_MOB_CHAMBER_CAGE_ITEM.get());
                         output.accept(MOB_CHAMBER_OUTPUT_ITEM.get());
                         output.accept(RICH_MOB_CATCHER.get());
                         output.accept(RICH_XP.get());
@@ -155,6 +149,11 @@ public final class RichMobFarming {
                 (chamber, side) -> new SidedInvWrapper(chamber, side));
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, MULTIBLOCK_MOB_CHAMBER_ENTITY.get(),
                 (chamber, side) -> chamber.fluxStorage());
+        event.registerBlock(Capabilities.EnergyStorage.BLOCK,
+                (level, pos, state, blockEntity, side) -> {
+                    MultiblockMobChamberBlockEntity chamber = MultiblockMobChamberBlockEntity.findFormedController(level, pos);
+                    return chamber == null ? null : chamber.fluxStorage();
+                }, MULTIBLOCK_MOB_CHAMBER_CASING.get(), MOB_CHAMBER_OUTPUT.get(), RichCore.DARK_IRON_BARS.get());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, MOB_CHAMBER_OUTPUT_ENTITY.get(),
                 (output, side) -> output.handler());
     }
