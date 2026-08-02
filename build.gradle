@@ -1,0 +1,102 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.141'
+    id 'idea'
+}
+
+// Module identity is loaded from this folder's gradle.properties so the same
+// build file works as a suite subproject and as a standalone Gradle root. Gradle
+// normally loads only the active root's properties, so included RichCore must
+// explicitly read its own module identity rather than inheriting the feature's.
+def moduleProperties = new Properties()
+file('gradle.properties').withInputStream { moduleProperties.load(it) }
+['mod_id', 'mod_name', 'mod_license', 'mod_version', 'mod_group_id'].each { key ->
+    if (!moduleProperties.getProperty(key)) {
+        throw new GradleException("Missing ${key} in ${project.projectDir}/gradle.properties")
+    }
+}
+ext.mod_id = moduleProperties.getProperty('mod_id')
+ext.mod_name = moduleProperties.getProperty('mod_name')
+ext.mod_license = moduleProperties.getProperty('mod_license')
+ext.mod_version = moduleProperties.getProperty('mod_version')
+ext.mod_group_id = moduleProperties.getProperty('mod_group_id')
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+def suiteRoot = new File(rootProject.projectDir, 'mods').isDirectory()
+        ? rootProject.projectDir
+        : projectDir.parentFile
+def externalModsDir = new File(suiteRoot, 'mods')
+
+def richCoreProject = rootProject.findProject(':richcore')
+if (richCoreProject == null) {
+    throw new GradleException('RichCore is required. Open this module with its settings.gradle or build it from the suite root.')
+}
+evaluationDependsOn(':richcore')
+def generatedResourcesDir = file('src/generated/resources')
+def mergedResourcesDir = layout.buildDirectory.dir('generated/mergedResources').get().asFile
+def generatedMetadataDir = layout.buildDirectory.dir('generated/sources/modMetadata').get().asFile
+sourceSets.main.resources.setSrcDirs([mergedResourcesDir])
+
+repositories {
+    maven { url = 'https://maven.neoforged.net/releases' }
+    mavenCentral()
+}
+
+neoForge {
+    version = project.neo_version
+    parchment { mappingsVersion = project.parchment_mappings_version; minecraftVersion = project.parchment_minecraft_version }
+    runs {
+        client { client(); systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id }
+        server { server(); programArgument '--nogui'; systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id }
+        data { data(); programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath() }
+        configureEach { logLevel = org.slf4j.event.Level.DEBUG }
+    }
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
+        "${richCoreProject.ext.mod_id}" { sourceSet(richCoreProject.sourceSets.main) }
+    }
+}
+
+configurations { runtimeClasspath.extendsFrom localRuntime }
+dependencies {
+    implementation project(':richcore')
+    localRuntime fileTree(dir: externalModsDir, include: ['*.jar'], exclude: ['richcore-*.jar', 'richstuff-*.jar', 'richores-*.jar', 'richores-*.jar', 'richfarming-*.jar', 'richmachines-*.jar', 'richmobfarming-*.jar'])
+}
+
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    var replaceProperties = [minecraft_version: minecraft_version, minecraft_version_range: minecraft_version_range,
+        neo_version: neo_version, loader_version_range: loader_version_range, mod_id: mod_id,
+        mod_name: mod_name, mod_license: mod_license, mod_version: mod_version]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from 'src/main/templates'
+    into generatedMetadataDir
+}
+var prepareMergedResources = tasks.register('prepareMergedResources') {
+    dependsOn generateModMetadata
+    inputs.dir('src/main/resources')
+    if (generatedResourcesDir.exists()) inputs.dir(generatedResourcesDir)
+    inputs.files(generateModMetadata)
+    outputs.dir(mergedResourcesDir)
+    doLast {
+        delete(mergedResourcesDir)
+        copy { from 'src/main/resources'; into mergedResourcesDir; exclude '**/*.bbmodel'; exclude '**/.cache/**' }
+        if (generatedResourcesDir.exists()) copy { from generatedResourcesDir; into mergedResourcesDir; exclude '**/*.bbmodel'; exclude '**/.cache/**' }
+        copy { from generatedMetadataDir; into mergedResourcesDir }
+    }
+}
+tasks.named('processResources', ProcessResources).configure { dependsOn prepareMergedResources; duplicatesStrategy = DuplicatesStrategy.FAIL }
+neoForge.ideSyncTask generateModMetadata
+neoForge.ideSyncTask prepareMergedResources
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// A standalone full rebuild clears the included RichCore output as well. The
+// suite root already owns aggregate cleaning, so this applies only when this
+// feature folder is the active Gradle root.
+if (project == rootProject) {
+    tasks.named('clean').configure { dependsOn ':richcore:clean' }
+}

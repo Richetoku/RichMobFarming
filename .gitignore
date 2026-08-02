@@ -1,37 +1,23 @@
-# Build directories
-build/
-bin/
 .gradle/
-
-# IDE
-.eclipse/
+build/
+run/
+logs/
+crash-reports/
+saves/
+config/
+mods/
 .idea/
 .vscode/
-*.iml
-
-# OS
-.DS_Store
-Thumbs.db
-
-# Credentials/secrets
-*.db
-*.db-shm
-*.db-wal
-*.key
+.env
+.env.*
+*.log
+hs_err_pid*
+replay_pid*
+javac.*.args
+local.properties
 *.pem
-*.crt
+*.key
 *.p12
 *.jks
-local.properties
-*.properties.local
-
-# Logs
-*.log
-
-# Gradle cache
-.gradle/
-*.gradle
-
-# Mod jars (built artifacts)
-*.jar
-!src/**/*.jar
+*.keystore
+.DS_Store

@@ -10,10 +10,6 @@
       "required": false
     },
     {
-      "id": "richmobfarming:multiblock_mob_chamber_cage",
-      "required": false
-    },
-    {
       "id": "richmobfarming:multiblock_mob_chamber_casing",
       "required": false
     },

@@ -36,11 +36,13 @@ public final class RichMobCatcherItem extends Item {
 
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack held = player.getItemInHand(hand);
-        if (isFilled(held)) return InteractionResultHolder.pass(held);
+        boolean releasing = isFilled(held);
+        if (releasing && !player.isShiftKeyDown()) return InteractionResultHolder.pass(held);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.SNOWBALL_THROW,
                 SoundSource.NEUTRAL, 0.5F, 0.4F / (level.getRandom().nextFloat() * 0.4F + 0.8F));
         if (!level.isClientSide()) {
             RichMobCatcherProjectile projectile = new RichMobCatcherProjectile(level, player, held.copyWithCount(1));
+            projectile.setReleaseMode(releasing);
             projectile.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0F, 1.5F, 0.5F);
             level.addFreshEntity(projectile);
         }

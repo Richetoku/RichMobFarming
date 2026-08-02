@@ -39,12 +39,17 @@ import java.util.UUID;
  */
 public final class RichMobCatcherProjectile extends ThrowableItemProjectile {
     public static final int CAPTURE_DURATION = 18;
+    public static final int RELEASE_DURATION = 24;
 
     private static final TagKey<EntityType<?>> BLACKLIST = TagKey.create(Registries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(RichIds.LEGACY_CONTENT, "rich_mob_catcher_blacklist"));
     private static final EntityDataAccessor<Integer> TARGET_ID = SynchedEntityData.defineId(
             RichMobCatcherProjectile.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> CAPTURE_TICKS = SynchedEntityData.defineId(
+            RichMobCatcherProjectile.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> RELEASE_MODE = SynchedEntityData.defineId(
+            RichMobCatcherProjectile.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> RELEASE_TICKS = SynchedEntityData.defineId(
             RichMobCatcherProjectile.class, EntityDataSerializers.INT);
 
     private boolean resolved;
@@ -69,6 +74,8 @@ public final class RichMobCatcherProjectile extends ThrowableItemProjectile {
         super.defineSynchedData(builder);
         builder.define(TARGET_ID, -1);
         builder.define(CAPTURE_TICKS, 0);
+        builder.define(RELEASE_MODE, false);
+        builder.define(RELEASE_TICKS, 0);
     }
 
     @Override protected Item getDefaultItem() {
@@ -76,8 +83,8 @@ public final class RichMobCatcherProjectile extends ThrowableItemProjectile {
     }
 
     public boolean isCapturing() {
-        return entityData.get(TARGET_ID) >= 0
-                || (!level().isClientSide() && targetUuid != null && !captureCompleted);
+        return !isReleaseMode() && (entityData.get(TARGET_ID) >= 0
+                || (!level().isClientSide() && targetUuid != null && !captureCompleted));
     }
 
     public int capturedTargetId() {
@@ -93,8 +100,20 @@ public final class RichMobCatcherProjectile extends ThrowableItemProjectile {
         return Math.min(1.0F, (captureTicks() + partialTick) / (float) CAPTURE_DURATION);
     }
 
+    public void setReleaseMode(boolean releasing) { entityData.set(RELEASE_MODE, releasing); }
+    public boolean isReleaseMode() { return entityData.get(RELEASE_MODE); }
+    public boolean isReleasing() {
+        return isReleaseMode() && (entityData.get(TARGET_ID) >= 0
+                || (!level().isClientSide() && targetUuid != null && !captureCompleted));
+    }
+    public int releaseTicks() { return entityData.get(RELEASE_TICKS); }
+    public float releaseProgress(float partialTick) {
+        return Math.min(1.0F, (releaseTicks() + partialTick) / (float) RELEASE_DURATION);
+    }
+
     @Override protected void onHitEntity(EntityHitResult result) {
         super.onHitEntity(result);
+        if (isReleaseMode()) return;
         if (level().isClientSide() || resolved || isCapturing()) return;
         Entity hit = result.getEntity();
         Entity target = hit instanceof EnderDragonPart dragonPart ? dragonPart.parentMob : hit;
@@ -139,21 +158,59 @@ public final class RichMobCatcherProjectile extends ThrowableItemProjectile {
 
     @Override protected void onHitBlock(BlockHitResult result) {
         super.onHitBlock(result);
-        if (!level().isClientSide() && !isCapturing()) returnEmpty();
+        if (level().isClientSide()) return;
+        if (isReleaseMode()) {
+            if (targetUuid == null) beginRelease(result);
+        } else if (!isCapturing()) {
+            returnEmpty();
+        }
+    }
+
+    private void beginRelease(BlockHitResult result) {
+        Entity created = RichMobCatcherItem.createCapturedEntity(getItem(), level());
+        if (!(created instanceof Mob mob)) {
+            returnUnreleased();
+            return;
+        }
+        resolved = true;
+        targetUuid = mob.getUUID();
+        targetWasInvisible = mob.isInvisible();
+        targetWasInvulnerable = mob.isInvulnerable();
+        targetHadNoAi = mob.isNoAi();
+        targetHadNoGravity = mob.isNoGravity();
+        Vec3 normal = Vec3.atLowerCornerOf(result.getDirection().getNormal()).scale(0.18D);
+        Vec3 spawn = result.getLocation().add(normal);
+        mob.moveTo(spawn.x, spawn.y, spawn.z, getYRot(), 0.0F);
+        mob.setInvisible(true);
+        mob.setInvulnerable(true);
+        mob.setNoAi(true);
+        mob.setNoGravity(true);
+        mob.setDeltaMovement(Vec3.ZERO);
+        level().addFreshEntity(mob);
+        entityData.set(TARGET_ID, mob.getId());
+        entityData.set(RELEASE_TICKS, 0);
+        setNoGravity(true);
+        noPhysics = true;
+        setDeltaMovement(Vec3.ZERO);
+        setPos(mob.getX(), mob.getY() + mob.getBbHeight() * 0.45D, mob.getZ());
+        level().playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL,
+                0.75F, 1.75F);
     }
 
     @Override public void tick() {
-        if (isCapturing()) {
+        if (isCapturing() || isReleasing()) {
             setDeltaMovement(Vec3.ZERO);
             noPhysics = true;
         }
         super.tick();
         if (level().isClientSide()) return;
 
-        if (isCapturing()) {
+        if (isReleasing()) {
+            tickRelease();
+        } else if (isCapturing()) {
             tickCapture();
         } else if (tickCount > 200) {
-            returnEmpty();
+            if (isReleaseMode()) returnUnreleased(); else returnEmpty();
         }
     }
 
@@ -178,6 +235,43 @@ public final class RichMobCatcherProjectile extends ThrowableItemProjectile {
         }
 
         if (ticks >= CAPTURE_DURATION) completeCapture(mob);
+    }
+
+    private void tickRelease() {
+        Mob mob = findTarget();
+        if (mob == null || !mob.isAlive()) {
+            returnUnreleased();
+            return;
+        }
+        mob.setDeltaMovement(Vec3.ZERO);
+        setPos(mob.getX(), mob.getY() + mob.getBbHeight() * 0.45D, mob.getZ());
+        int ticks = releaseTicks() + 1;
+        entityData.set(RELEASE_TICKS, ticks);
+        if (level() instanceof ServerLevel server && ticks % 2 == 0) {
+            float progress = ticks / (float) RELEASE_DURATION;
+            double spread = 0.05D + progress * Math.max(mob.getBbWidth(), mob.getBbHeight()) * 0.22D;
+            server.sendParticles(ParticleTypes.ENCHANT, getX(), getY(), getZ(), 6,
+                    spread, spread, spread, 0.025D);
+        }
+        if (ticks >= RELEASE_DURATION) completeRelease(mob);
+    }
+
+    private void completeRelease(Mob mob) {
+        captureCompleted = true;
+        mob.setInvisible(targetWasInvisible);
+        mob.setInvulnerable(targetWasInvulnerable);
+        mob.setNoAi(targetHadNoAi);
+        mob.setNoGravity(targetHadNoGravity);
+        mob.setDeltaMovement(Vec3.ZERO);
+        level().playSound(null, blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.NEUTRAL,
+                0.75F, 1.25F);
+        if (level() instanceof ServerLevel server) server.sendParticles(ParticleTypes.POOF,
+                mob.getX(), mob.getY() + mob.getBbHeight() * 0.5D, mob.getZ(), 18,
+                mob.getBbWidth() * 0.25D, mob.getBbHeight() * 0.25D, mob.getBbWidth() * 0.25D, 0.02D);
+        spawnAtLocation(new ItemStack(RichMobFarming.RICH_MOB_CATCHER.get()), 0.1F);
+        targetUuid = null;
+        entityData.set(TARGET_ID, -1);
+        discard();
     }
 
     private void completeCapture(Mob mob) {
@@ -209,6 +303,15 @@ public final class RichMobCatcherProjectile extends ThrowableItemProjectile {
         mob.setNoGravity(targetHadNoGravity);
     }
 
+    private void returnUnreleased() {
+        if (captureCompleted || !(level() instanceof ServerLevel)) return;
+        restoreTarget();
+        targetUuid = null;
+        ItemStack original = getItem().copyWithCount(1);
+        if (!original.isEmpty()) spawnAtLocation(original, 0.1F);
+        discard();
+    }
+
     private void returnEmpty() {
         if (captureCompleted || !(level() instanceof ServerLevel)) return;
         boolean hadTarget = targetUuid != null;
@@ -233,6 +336,8 @@ public final class RichMobCatcherProjectile extends ThrowableItemProjectile {
         super.addAdditionalSaveData(tag);
         if (targetUuid != null) tag.putUUID("CaptureTarget", targetUuid);
         tag.putInt("CaptureTicks", captureTicks());
+        tag.putBoolean("ReleaseMode", isReleaseMode());
+        tag.putInt("ReleaseTicks", releaseTicks());
         tag.putBoolean("Resolved", resolved);
         tag.putBoolean("CaptureCompleted", captureCompleted);
         tag.putBoolean("TargetWasInvisible", targetWasInvisible);
@@ -246,6 +351,8 @@ public final class RichMobCatcherProjectile extends ThrowableItemProjectile {
         super.readAdditionalSaveData(tag);
         targetUuid = tag.hasUUID("CaptureTarget") ? tag.getUUID("CaptureTarget") : null;
         entityData.set(CAPTURE_TICKS, tag.getInt("CaptureTicks"));
+        entityData.set(RELEASE_MODE, tag.getBoolean("ReleaseMode"));
+        entityData.set(RELEASE_TICKS, tag.getInt("ReleaseTicks"));
         resolved = tag.getBoolean("Resolved");
         captureCompleted = tag.getBoolean("CaptureCompleted");
         targetWasInvisible = tag.getBoolean("TargetWasInvisible");
