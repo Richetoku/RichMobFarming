@@ -1,5 +1,10 @@
 .gradle/
 build/
+bin/
+out/
+classes/
+.eclipse/
+.settings/
 run/
 logs/
 crash-reports/
